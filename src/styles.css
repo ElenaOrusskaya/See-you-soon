@@ -856,3 +856,77 @@ kbd {
     transform: none;
   }
 }
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+.site-header {
+  gap: 12px;
+}
+.language-switch {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--outline);
+  border-radius: 7px;
+  background: #fdf8f7;
+}
+.language-switch button {
+  width: 40px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--purple);
+  font: 750 12px var(--mono);
+}
+.language-switch button:hover {
+  background: #f0e6f1;
+}
+.language-switch button[aria-pressed='true'] {
+  color: #fff8ed;
+  background: var(--purple);
+}
+.sound-button {
+  min-height: 44px;
+}
+.cover p {
+  max-width: 30ch;
+}
+@media (max-width: 560px), (orientation: landscape) and (max-height: 500px) {
+  .site-header {
+    gap: 8px;
+  }
+  .identity-icon {
+    display: none;
+  }
+  .identity-name {
+    font-size: 14px;
+  }
+  .identity-detail {
+    font-size: 8px;
+  }
+  .header-actions {
+    gap: 6px;
+  }
+  .language-switch button {
+    width: 36px;
+  }
+  .sound-button {
+    padding: 0 8px;
+  }
+  .sound-button > span {
+    display: none;
+  }
+}
+
+.card-language {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+.card-language:empty {
+  display: none;
+}

@@ -2,12 +2,15 @@
 
 Пиксельная игра (личный проект). Браузерный платформер о дороге через Белград к встрече в аэропорту.
 
-[Играть в демоверсию](https://elenaorusskaya.github.io/See-you-soon/)
+[Играть на русском](https://elenaorusskaya.github.io/See-you-soon/?lang=ru) · [Play in English](https://elenaorusskaya.github.io/See-you-soon/?lang=en)
 
 ![Пиксельный пейзаж Нового Белграда](public/demo-preview.jpg)
 
+The game supports Russian and English. Use the RU / EN switch at any time, including while reading a note. Your language preference is saved in your browser.
+
 ## Возможности
 
+- Русский и английский языки: переключение без перезапуска, сохранение выбора и прямые ссылки с параметром lang.
 - Платформер с прыжками, контрольными точками и сбором предметов.
 - Бой трезубцем: удары вблизи и отражение снарядов.
 - Три единицы энергии, замедление при попаданиях и восстановление бамбл-кофе.
@@ -27,12 +30,13 @@ npm run dev
 
 ## Модули
 
-- `src/game/level.js` — маршрут, предметы и дорожные записки.
+- `src/game/level.js` — маршрут и предметы.
 - `src/game/physics.js` — движение, столкновения, энергия и контрольные точки.
 - `src/game/combat.js` — враги, удары и отражение снарядов.
 - `src/game/sound.js` и `battle-music.js` — музыка и звуковые эффекты.
 - `src/art/` — пиксельные спрайты и отрисовка.
 - `src/ui/` — интерфейс и диалоги.
+- `src/i18n/` — переводы, выбор языка и дорожные записки.
 
 ## Проверки и сборка
 

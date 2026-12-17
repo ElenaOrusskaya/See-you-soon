@@ -1,9 +1,10 @@
-import { MAX_ENERGY, NOTES, TOTALS, ZONES } from '../game/level.js';
+import { MAX_ENERGY, TOTALS } from '../game/level.js';
 import { drawIcons, drawTitle } from '../art/pixels.js';
 import { iconMarkup } from './layout.js';
 
-export function createInterface(root) {
+export function createInterface(root, i18n) {
   const select = (selector) => root.querySelector(selector);
+  const document = root.ownerDocument;
   const game = select('.game');
   const stage = select('.stage');
   const sound = select('[data-sound]');
@@ -20,12 +21,19 @@ export function createInterface(root) {
   const cover = select('.cover');
   const top = select('.stage-top');
   const details = select('.details');
-  const energy = select('[data-energy]');
-  const cups = energy.querySelectorAll('.pixel-icon');
+  const energyMeter = select('[data-energy]');
+  const cups = energyMeter.querySelectorAll('.pixel-icon');
+  const languageSwitch = select('.language-switch');
+  const languageHome = select('.header-actions');
+  const languageSlot = select('.card-language');
+  const languageButtons = [...root.querySelectorAll('[data-locale]')];
   let toastTimer;
+  let currentZone = 0;
+  let currentCard;
+  let currentToast;
+  let captionIndex;
 
   drawIcons(root);
-  drawTitle(select('.title-art'));
 
   function mode(name) {
     stage.dataset.mode = name;
@@ -34,6 +42,8 @@ export function createInterface(root) {
     caption.hidden = name !== 'reunion';
     touch.hidden = name !== 'playing';
     overlay.hidden = !['intro', 'note', 'paused', 'exhausted', 'complete'].includes(name);
+    if (overlay.hidden) languageHome.prepend(languageSwitch);
+    else languageSlot.append(languageSwitch);
     sound.inert = !overlay.hidden;
     details.inert = !overlay.hidden;
     if (name !== 'playing') {
@@ -52,16 +62,134 @@ export function createInterface(root) {
     }
   }
 
-  function card({ icon, kicker, title, body, action, secondary = false }) {
+  function renderCard() {
+    if (!currentCard) return;
+    const { type, index } = currentCard;
+    const icons = {
+      intro: 'home',
+      note: 'heart',
+      paused: 'pause',
+      exhausted: 'coffee',
+      complete: 'heart',
+    };
+    const data = { ...i18n.messages.cards[type] };
+    if (type === 'intro') data.kicker = i18n.messages.zones[0].name;
+    if (type === 'paused') data.kicker = i18n.messages.title;
+    if (type === 'note') {
+      Object.assign(data, i18n.messages.notes[index]);
+      data.kicker = i18n.t('cards.note.kicker', {
+        count: index + 1,
+        total: i18n.messages.notes.length,
+      });
+    }
     const graphic = select('[data-card-icon]');
-    graphic.innerHTML = iconMarkup(icon);
+    graphic.innerHTML = iconMarkup(icons[type]);
     drawIcons(graphic);
-    select('[data-card-kicker]').textContent = kicker;
-    select('#card-title').textContent = title;
-    select('#card-body').textContent = body;
-    cardButton.textContent = action;
-    cardSecondary.hidden = !secondary;
+    select('[data-card-kicker]').textContent = data.kicker;
+    select('#card-title').textContent = data.title;
+    select('#card-body').textContent = data.body;
+    cardButton.textContent = data.action;
+    cardSecondary.hidden = type !== 'paused';
   }
+
+  function showCard(type, index) {
+    currentCard = { type, index };
+    renderCard();
+  }
+
+  function energy(value) {
+    energyMeter.setAttribute('aria-valuenow', String(value));
+    energyMeter.setAttribute(
+      'aria-valuetext',
+      i18n.t('energy', { count: value, total: MAX_ENERGY }),
+    );
+    cups.forEach((cup, index) => cup.classList.toggle('is-empty', index >= value));
+  }
+
+  function weapon(armed) {
+    attack.disabled = !armed;
+    touchTip.textContent = i18n.t(armed ? 'controls.armed' : 'controls.unarmed');
+  }
+
+  function zone(index) {
+    currentZone = index;
+    select('[data-location]').textContent = i18n.messages.zones[index].subtitle;
+    for (const step of root.querySelectorAll('[data-zone]')) {
+      if (Number(step.dataset.zone) === index) step.setAttribute('aria-current', 'step');
+      else step.removeAttribute('aria-current');
+    }
+  }
+
+  function setSound(enabled) {
+    sound.setAttribute('aria-pressed', String(enabled));
+    sound.setAttribute('aria-label', i18n.t(enabled ? 'sound.off' : 'sound.on'));
+    sound.querySelector('img').dataset.icon = enabled ? 'sound' : 'mute';
+    drawIcons(sound);
+  }
+
+  function renderToast() {
+    if (!currentToast) return;
+    const { key, params } = currentToast;
+    if (key === 'missingGifts') {
+      const gifts = [
+        params.tulip < TOTALS.tulip
+          ? i18n.t('toasts.tulips', { count: params.tulip, total: TOTALS.tulip })
+          : '',
+        !params.bag ? i18n.t('toasts.bag') : '',
+      ].filter(Boolean);
+      toast.textContent = i18n.t('toasts.missingGifts', {
+        gifts: gifts.join(i18n.t('toasts.and')),
+      });
+    } else {
+      toast.textContent = i18n.t('toasts.' + key, params);
+    }
+  }
+
+  function showToast(key, params = {}, kind = '') {
+    window.clearTimeout(toastTimer);
+    currentToast = { key, params };
+    renderToast();
+    toast.dataset.kind = kind;
+    toast.hidden = false;
+    toastTimer = window.setTimeout(() => {
+      toast.hidden = true;
+    }, 3600);
+  }
+
+  function refreshLanguage() {
+    document.documentElement.lang = i18n.locale;
+    document.title = i18n.t('meta.title');
+    for (const node of root.querySelectorAll('[data-i18n]')) {
+      node.textContent = i18n.t(node.dataset.i18n);
+    }
+    for (const node of root.querySelectorAll('[data-i18n-label]')) {
+      node.setAttribute('aria-label', i18n.t(node.dataset.i18nLabel));
+    }
+    for (const button of languageButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.locale === i18n.locale));
+    }
+    const metadata = [
+      ['meta[name="description"]', 'meta.description'],
+      ['meta[property="og:title"]', 'meta.title'],
+      ['meta[property="og:description"]', 'meta.description'],
+      ['meta[property="og:site_name"]', 'title'],
+      ['meta[property="og:locale"]', 'meta.locale'],
+      ['meta[property="og:image:alt"]', 'meta.imageAlt'],
+    ];
+    for (const [selector, key] of metadata) {
+      document.querySelector(selector)?.setAttribute('content', i18n.t(key));
+    }
+    drawTitle(select('.title-art'), i18n.messages.titleLines);
+    energy(Number(energyMeter.getAttribute('aria-valuenow')));
+    weapon(!attack.disabled);
+    zone(currentZone);
+    setSound(sound.getAttribute('aria-pressed') === 'true');
+    renderCard();
+    renderToast();
+    if (captionIndex !== undefined) caption.textContent = i18n.messages.captions[captionIndex];
+  }
+
+  refreshLanguage();
 
   return {
     stage,
@@ -70,96 +198,46 @@ export function createInterface(root) {
     sound,
     cardButton,
     cardSecondary,
+    languageButtons,
     canvas: select('.scene'),
     mode,
-    energy(value) {
-      energy.setAttribute('aria-valuenow', String(value));
-      energy.setAttribute('aria-valuetext', `${value} из ${MAX_ENERGY} порций бамбла`);
-      cups.forEach((cup, index) => cup.classList.toggle('is-empty', index >= value));
-    },
-    weapon(armed) {
-      attack.disabled = !armed;
-      touchTip.textContent = armed
-        ? 'Отражай сферы кнопкой «Удар» или перепрыгивай их.'
-        : 'Найди трезубец, чтобы открыть «Удар»';
-    },
-    intro() {
-      card({
-        icon: 'home',
-        kicker: 'Новый Белград',
-        title: 'Один рейс до встречи',
-        body: 'Герой выходит из дома после трёх утренних бамблов. В аэропорту его ждёт встреча! Собери три жёлтых тюльпана и пакет LEGO, найди трезубец и справься с рабочими сообщениями.',
-        action: 'В путь',
-      });
-    },
-    note(index) {
-      card({
-        icon: 'heart',
-        kicker: `Дорожная записка · ${index + 1} из ${NOTES.length}`,
-        ...NOTES[index],
-        action: 'Дальше',
-      });
-    },
-    paused() {
-      card({
-        icon: 'pause',
-        kicker: 'До встречи!',
-        title: 'Пауза',
-        body: 'Небольшой перерыв. Приключение скоро продолжится.',
-        action: 'Продолжить',
-        secondary: true,
-      });
-    },
-    exhausted() {
-      card({
-        icon: 'coffee',
-        kicker: 'Энергия · 0 / 3',
-        title: 'Герой уснул',
-        body: 'Что-то я устал. Недостаток бамбла в крови.',
-        action: 'Начать сначала',
-      });
-    },
-    complete() {
-      card({
-        icon: 'heart',
-        kicker: 'Демоверсия пройдена',
-        title: 'Вы добрались!',
-        body: 'Рабочие сообщения побеждены, подарки собраны, а рейс уже прибыл. Самое время встретиться! Спасибо за игру — можно пройти маршрут ещё раз.',
-        action: 'Сыграть ещё раз',
-      });
-    },
-    zone(index) {
-      select('[data-location]').textContent = ZONES[index].subtitle;
-      for (const button of root.querySelectorAll('[data-zone]')) {
-        const current = Number(button.dataset.zone) === index;
-        if (current) button.setAttribute('aria-current', 'step');
-        else button.removeAttribute('aria-current');
-      }
-    },
+    energy,
+    weapon,
+    zone,
+    setSound,
+    refreshLanguage,
+    intro: () => showCard('intro'),
+    note: (index) => showCard('note', index),
+    paused: () => showCard('paused'),
+    exhausted: () => showCard('exhausted'),
+    complete: () => showCard('complete'),
     counts(counts) {
       for (const [kind, value] of Object.entries(counts)) {
-        const stat = select(`[data-count="${kind}"]`);
-        stat.textContent = kind === 'burger' ? String(value) : `${value} / ${TOTALS[kind]}`;
+        const stat = select('[data-count="' + kind + '"]');
+        stat.textContent = kind === 'burger' ? String(value) : value + ' / ' + TOTALS[kind];
         stat.closest('.stat').classList.toggle('is-complete', value === TOTALS[kind]);
       }
     },
-    toast(message, kind = '') {
-      window.clearTimeout(toastTimer);
-      toast.textContent = message;
-      toast.dataset.kind = kind;
-      toast.hidden = false;
-      toastTimer = window.setTimeout(() => {
-        toast.hidden = true;
-      }, 3600);
+    toast: showToast,
+    missingGifts: (counts) => showToast('missingGifts', { ...counts }),
+    caption(index) {
+      captionIndex = index;
+      caption.textContent = i18n.messages.captions[index];
     },
-    caption(message) {
-      caption.textContent = message;
-    },
-    setSound(enabled) {
-      sound.setAttribute('aria-pressed', String(enabled));
-      sound.setAttribute('aria-label', enabled ? 'Выключить звук' : 'Включить звук');
-      sound.querySelector('img').dataset.icon = enabled ? 'sound' : 'mute';
-      drawIcons(sound);
+    trapFocus(event) {
+      if (event.code !== 'Tab' || overlay.hidden) return;
+      event.preventDefault();
+      const buttons = [
+        ...languageButtons,
+        cardButton,
+        ...(!cardSecondary.hidden ? [cardSecondary] : []),
+      ];
+      const current = buttons.indexOf(document.activeElement);
+      const next =
+        current < 0
+          ? 0
+          : (current + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
+      buttons[next].focus();
     },
   };
 }

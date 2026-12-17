@@ -44,7 +44,7 @@ export function paintTrident(ctx, x, y, facing = 0) {
   ctx.restore();
 }
 
-export function paintEnemy(ctx, enemy, camera, frame) {
+export function paintEnemy(ctx, enemy, camera, frame, notification) {
   const { y, w, facing } = enemy;
   const x = Math.round(enemy.x - camera);
   const charged = enemy.nextShot !== null && enemy.nextShot - frame <= 16;
@@ -101,7 +101,7 @@ export function paintEnemy(ctx, enemy, camera, frame) {
     ctx.textAlign = 'center';
     ctx.font = 'bold 7px monospace';
     ctx.fillStyle = '#613b64';
-    ctx.fillText(fired ? 'Хумус!' : '…', x + 11, y - 8);
+    ctx.fillText(fired ? notification : '…', x + 11, y - 8);
     ctx.restore();
   }
 }

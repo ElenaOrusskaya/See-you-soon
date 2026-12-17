@@ -101,7 +101,7 @@ export function paintCover(ctx, time) {
   rect(ctx, '#ffe8ad', 369, 162, 1, 3);
 }
 
-export function paintRun(ctx, run, sparks) {
+export function paintRun(ctx, run, sparks, notification) {
   const { camera, frame, zone, combat, coffees } = run;
   background(ctx, camera, zone);
   if (camera < 77) frontDoor(ctx, camera);
@@ -137,7 +137,7 @@ export function paintRun(ctx, run, sparks) {
   }
   for (const enemy of combat.enemies) {
     if (!enemy.defeated && enemy.x + enemy.w >= camera && enemy.x <= camera + WIDTH) {
-      paintEnemy(ctx, enemy, camera, frame);
+      paintEnemy(ctx, enemy, camera, frame, notification);
     }
   }
   for (const shot of combat.shots) paintShot(ctx, shot, camera);

@@ -2,15 +2,16 @@ import './styles.css';
 import { paintCover, paintReunion, paintRun } from './art/renderer.js';
 import { hasCombatThreat } from './game/combat.js';
 import { createInput } from './game/input.js';
-import { TOTALS } from './game/level.js';
+import { createI18n } from './i18n/index.js';
 import { advance, createRun } from './game/physics.js';
 import { createSound } from './game/sound.js';
 import { createInterface } from './ui/interface.js';
 import { mount } from './ui/layout.js';
 
 const app = document.querySelector('#app');
+const i18n = createI18n();
 mount(app);
-const ui = createInterface(app);
+const ui = createInterface(app, i18n);
 const context = ui.canvas.getContext('2d', { alpha: false });
 context.imageSmoothingEnabled = false;
 const sound = createSound();
@@ -23,7 +24,7 @@ let sparks = [];
 let lastFrame = 0;
 let elapsed = 0;
 let reunionStarted = 0;
-let reunionCaption = '';
+let reunionCaption = -1;
 
 ui.stage.tabIndex = -1;
 ui.zone(0);
@@ -71,20 +72,14 @@ function pause() {
 }
 
 function missingGifts() {
-  const needsTulips = run.counts.tulip < TOTALS.tulip;
-  const needsBag = !run.counts.bag;
-  const gifts = [
-    needsTulips ? `тюльпаны (${run.counts.tulip} из ${TOTALS.tulip})` : '',
-    needsBag ? 'пакет LEGO' : '',
-  ].filter(Boolean);
-  ui.toast(`Рейс уже прибыл! Вернись за подарками: ${gifts.join(' и ')}. ←`);
+  ui.missingGifts(run.counts);
 }
 
 function handle(event, time) {
   switch (event.type) {
     case 'weapon':
       ui.weapon(true);
-      ui.toast('Трезубец найден! F или «Удар»', 'weapon');
+      ui.toast('weapon', {}, 'weapon');
       sparks.push({ ...event, kind: event.type, age: 0 });
       sound.play(event.type);
       break;
@@ -122,14 +117,14 @@ function handle(event, time) {
       break;
     case 'fall':
       sound.play('fall');
-      ui.toast('Герой вернулся в начало участка.');
+      ui.toast('fall');
       break;
     case 'missing-gifts':
       missingGifts();
       break;
     case 'reunion':
       reunionStarted = time;
-      reunionCaption = '';
+      reunionCaption = -1;
       changeMode('reunion');
       sound.play('reunion');
       break;
@@ -140,14 +135,7 @@ function drawReunion(time) {
   const duration = time - reunionStarted;
   paintReunion(context, duration, motion.matches);
   if (mode === 'complete') return;
-  const line =
-    duration < 1280
-      ? 'Привет!'
-      : duration < 2050
-        ? 'Это тебе!'
-        : duration < 2750
-          ? 'Спасибо за встречу!'
-          : 'Добро пожаловать в Белград!';
+  const line = duration < 1280 ? 0 : duration < 2050 ? 1 : duration < 2750 ? 2 : 3;
   if (line !== reunionCaption) {
     ui.caption(line);
     reunionCaption = line;
@@ -177,8 +165,16 @@ function frame(time) {
 
   if (mode === 'menu' || mode === 'intro') paintCover(context, motion.matches ? 0 : time);
   else if (mode === 'reunion' || mode === 'complete') drawReunion(time);
-  else paintRun(context, run, sparks);
+  else paintRun(context, run, sparks, i18n.messages.notification);
   requestAnimationFrame(frame);
+}
+
+for (const button of ui.languageButtons) {
+  button.addEventListener('click', () => {
+    input.clear();
+    i18n.setLocale(button.dataset.locale);
+    ui.refreshLanguage();
+  });
 }
 
 ui.start.addEventListener('click', begin);
@@ -210,17 +206,7 @@ window.addEventListener('keydown', (event) => {
     if (mode === 'playing') pause();
     else if (mode === 'paused') changeMode('playing');
   }
-  if (
-    ['intro', 'note', 'paused', 'exhausted', 'complete'].includes(mode) &&
-    event.code === 'Tab'
-  ) {
-    event.preventDefault();
-    const next =
-      !ui.cardSecondary.hidden && document.activeElement === ui.cardButton
-        ? ui.cardSecondary
-        : ui.cardButton;
-    next.focus();
-  }
+  ui.trapFocus(event);
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && mode === 'playing') pause();
